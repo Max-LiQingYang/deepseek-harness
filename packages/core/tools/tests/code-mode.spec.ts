@@ -3,7 +3,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, CallId  } from '@deepseek-ai/dsh-llm'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import type { Scope } from '@deepseek-ai/dsh-scope'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { CodeRuntime } from '@deepseek-ai/dsh-code-runtime'
 import type { CodeRunRequest, CodeRunResult } from '@deepseek-ai/dsh-code-runtime'
 import ToolRuntime, { CodeRunFailedError, RUN_CODE_NAME, TOOL_ABORTED_BEFORE_DISPATCH, defineContentToolFixture, defineTool } from '@deepseek-ai/dsh-tools'
@@ -133,6 +133,29 @@ describe('mode-aware wire contribution', () => {
     expect(sdk?.text).toContain('declare const tools: {')
     expect(sdk?.text).toContain('echo: {')
     expect(sdk?.text).not.toContain('run_code:')
+  })
+
+  it('renders the SDK section even when a tool description contains literal {{…}} template text', async () => {
+    const { ctx, systemPrompt } = await setup({ mode: 'code' })
+    // The generated SDK embeds tool descriptions verbatim; a description
+    // documenting its own template syntax must not be misread as a prompt
+    // variable reference at render (regression: malformed prompt variable
+    // reference "{{dotted.state.path}}" in section "tools:sdk").
+    ctx.tools.register(defineTool({
+      name: 'graph',
+      description: 'Prompt template: {{dotted.state.path}} interpolates from shared state.',
+      parameters: { value: { type: 'string', required: true } },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: value }],
+      },
+      execute(args) {
+        return Promise.resolve(`graph:${args.value}`)
+      },
+    }))
+    const assembly = await systemPrompt.assemble()
+    expect(assembly.sections.find(section => section.name === 'tools:sdk')?.raw).toBe(true)
+    expect(renderPrompt(assembly)).toContain('{{dotted.state.path}}')
   })
 
   it("mode 'code' states the run_code-only rule BEFORE the per-tool guidance that names each tool", async () => {

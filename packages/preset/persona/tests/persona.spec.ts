@@ -99,7 +99,7 @@ describe('the persona row', () => {
     }, { prepend: true })
 
     const assembly = await ctx.systemPrompt.assemble({ scope: key })
-    expect(assembly.sections).toEqual([{ name: PERSONA_SECTION, text: 'Only this.' }])
+    expect(assembly.sections).toEqual([{ name: PERSONA_SECTION, text: 'Only this.', raw: false }])
     expect(renderPrompt(assembly)).toBe('Only this.')
   })
 

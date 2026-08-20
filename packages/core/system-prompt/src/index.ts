@@ -72,6 +72,13 @@ export interface PromptSection {
    * More than one effective complete section makes assembly fail.
    */
   readonly complete?: boolean
+  /**
+   * Emit the section text verbatim at render: `{{variable}}` groups are NOT
+   * interpolated. For generated code projections whose text embeds arbitrary
+   * third-party tool metadata — the Code Mode SDK section — that must never
+   * be scanned as prompt-variable references.
+   */
+  readonly raw?: boolean
 }
 
 /** Dynamic model context materialized as a durable user-role snapshot. */
@@ -90,6 +97,8 @@ export interface AssembledSection {
   name: string
   /** The resolved (but not yet interpolated) section text. */
   text: string
+  /** Emit verbatim without `{{variable}}` interpolation at render. */
+  raw?: boolean
 }
 
 /** One resolved dynamic context contribution. */
@@ -205,13 +214,14 @@ export interface Config {
  * Interpolate strict `{{variable}}` references, drop empty sections, and join
  * the rest with blank lines. Malformed, unknown, or undefined references throw;
  * a lone `{{` without any later `}}` is literal prose, and substituted values
- * are not scanned again.
+ * are not scanned again. A section marked `raw` is emitted verbatim — its text
+ * is generated code or third-party text, never an authored template.
  * @param assembly - the assembly whose sections and variables to render.
  * @returns the rendered prompt, or `''` when all sections are empty.
  */
 export function renderPrompt(assembly: PromptAssembly): string {
   return assembly.sections
-    .map(section => interpolate(section, assembly.variables, 'section'))
+    .map(section => section.raw ? section.text : interpolate(section, assembly.variables, 'section'))
     .filter(text => text.length > 0)
     .join('\n\n')
 }
@@ -512,6 +522,7 @@ export class SystemPrompt extends Service {
         const assembled = {
           name: section.name,
           text: typeof section.text === 'function' ? section.text(context) : section.text,
+          raw: section.raw === true,
         }
         if (section.complete === true) completeSection = { ...assembled }
         return assembled

@@ -869,13 +869,17 @@ export class ToolRuntime extends Service {
    * The body regenerates from the CALLING scope, and renders empty for an
    * agent presenting natively — an agent that opted out under a code-mode
    * deployment still sees the global registration, and an empty section is
-   * dropped from the rendered prompt.
+   * dropped from the rendered prompt. Registered `raw`: the generated text
+   * embeds tool descriptions verbatim, so a description containing literal
+   * `{{…}}` template text is emitted as-is instead of being misread as a
+   * prompt-variable reference that fails the render.
    * @returns the section registration.
    */
-  private sdkSection(): { name: string; order: number; text: (context: { scope?: ScopeKey }) => string } {
+  private sdkSection(): { name: string; order: number; text: (context: { scope?: ScopeKey }) => string; raw: true } {
     return {
       name: 'tools:sdk',
       order: SDK_SECTION_ORDER,
+      raw: true,
       // Regenerate from the calling scope's visible tools in stable order.
       text: (context) => {
         const mode = this.modeFor(context.scope)

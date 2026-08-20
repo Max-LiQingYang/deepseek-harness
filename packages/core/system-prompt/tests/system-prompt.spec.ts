@@ -297,7 +297,7 @@ describe('SystemPrompt', () => {
     }, { prepend: true })
 
     expect((await ctx.systemPrompt.assemble()).sections).toEqual([
-      { name: 'complete', text: 'Exact prompt.' },
+      { name: 'complete', text: 'Exact prompt.', raw: false },
     ])
   })
 
@@ -577,6 +577,38 @@ describe('SystemPrompt', () => {
         variables: { model: 'literal {{sneaky}} inside' },
       })
       expect(text).toBe('v = literal {{sneaky}} inside!')
+    })
+
+    it('emits a raw section verbatim — {{…}} groups are never scanned as references', () => {
+      const text = renderPrompt({
+        sections: [{ name: 's', text: 'on {{model}} and {{dotted.state.path}}', raw: true }],
+        contexts: [],
+        tools: [],
+        variables: { model: 'm' },
+      })
+      expect(text).toBe('on {{model}} and {{dotted.state.path}}')
+    })
+
+    it('interpolates a normal section next to a raw one', () => {
+      const text = renderPrompt({
+        sections: [
+          { name: 's', text: 'on {{model}}' },
+          { name: 'r', text: '{{dotted.state.path}}', raw: true },
+        ],
+        contexts: [],
+        tools: [],
+        variables: { model: 'm' },
+      })
+      expect(text).toBe('on m\n\n{{dotted.state.path}}')
+    })
+
+    it('keeps the raw flag through assembly for a registered section', async () => {
+      const ctx = new Context()
+      await ctx.plugin(SystemPrompt)
+      ctx.systemPrompt.section({ name: 's', order: 0, text: '{{dotted.state.path}}', raw: true })
+      const section = (await ctx.systemPrompt.assemble()).sections.find(s => s.name === 's')
+      expect(section?.raw).toBe(true)
+      expect(renderPrompt(await ctx.systemPrompt.assemble())).toBe(`${IDENTITY}\n\n{{dotted.state.path}}`)
     })
   })
 })
